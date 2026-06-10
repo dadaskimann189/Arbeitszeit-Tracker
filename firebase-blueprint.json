@@ -1,0 +1,72 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with general settings and active timer state",
+      "type": "object",
+      "properties": {
+        "hourlyRate": {
+          "type": "number",
+          "description": "Standard hourly rate in Euro"
+        },
+        "activeSession": {
+          "type": "object",
+          "description": "Active running timer session"
+        },
+        "invoiceConfig": {
+          "type": "object",
+          "description": "Saved invoice metadata"
+        }
+      },
+      "required": ["hourlyRate"]
+    },
+    "TimeEntry": {
+      "title": "TimeEntry",
+      "description": "Details of a completed work time entry",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier"
+        },
+        "description": {
+          "type": "string",
+          "description": "Task description text"
+        },
+        "startTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Work starting timestamp ISO string"
+        },
+        "endTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Work ending timestamp ISO string"
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Exact elapsed seconds of work"
+        },
+        "hourlyRate": {
+          "type": "number",
+          "description": "Hourly billing rate applied"
+        },
+        "earnings": {
+          "type": "number",
+          "description": "Calculated earnings of the session"
+        }
+      },
+      "required": ["id", "description", "startTime", "endTime", "durationSeconds", "hourlyRate", "earnings"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Main user document storing global preferences and active session"
+    },
+    "/users/{userId}/entries/{entryId}": {
+      "schema": "TimeEntry",
+      "description": "Subcollection of logged time entries per user"
+    }
+  }
+}

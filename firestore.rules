@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened global helpers
+    function isValidId(id) { 
+      return id is string 
+        && id.size() <= 128 
+        && id.size() > 0
+        && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+
+    function isSignedIn() { 
+      return request.auth != null; 
+    }
+
+    function isOwner(userId) { 
+      return isSignedIn() && request.auth.uid == userId; 
+    }
+
+    // 2. Users Collection
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (
+        // Action 1: Modify hourlyRate only
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hourlyRate'])) ||
+        // Action 2: Modify activeSession only
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeSession'])) ||
+        // Action 3: Modify invoiceConfig only
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invoiceConfig'])) ||
+        // Action 4: Combined modifications
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hourlyRate', 'activeSession', 'invoiceConfig']))
+      );
+      allow delete: if isOwner(userId);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['hourlyRate'])
+        && data.hourlyRate is number
+        && data.hourlyRate >= 0
+        && (!data.keys().hasAny(['activeSession']) || (data.activeSession == null || data.activeSession is map))
+        && (!data.keys().hasAny(['invoiceConfig']) || (data.invoiceConfig == null || data.invoiceConfig is map));
+    }
+
+    // 3. Time Entries Subcollection
+    match /users/{userId}/entries/{entryId} {
+      allow get: if isOwner(userId) && isValidId(entryId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) 
+        && isValidId(entryId) 
+        && isValidTimeEntry(request.resource.data, entryId);
+      allow update: if isOwner(userId) 
+        && isValidId(entryId) 
+        && isValidTimeEntry(request.resource.data, entryId)
+        && (
+          // Action 1: Update details editable in list (description, hourlyRate, earnings, start, end, duration)
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['description', 'startTime', 'endTime', 'durationSeconds', 'hourlyRate', 'earnings'])
+        );
+      allow delete: if isOwner(userId) && isValidId(entryId);
+    }
+
+    function isValidTimeEntry(data, entryId) {
+      return data.keys().hasAll(['id', 'description', 'startTime', 'endTime', 'durationSeconds', 'hourlyRate', 'earnings'])
+        && data.keys().size() == 7
+        && data.id is string
+        && data.id == entryId
+        && data.description is string
+        && data.description.size() <= 1000
+        && data.startTime is string
+        && data.endTime is string
+        && data.durationSeconds is number
+        && data.durationSeconds >= 0
+        && data.hourlyRate is number
+        && data.hourlyRate >= 0
+        && data.earnings is number
+        && data.earnings >= 0;
+    }
+  }
+}

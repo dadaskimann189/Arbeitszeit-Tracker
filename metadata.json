@@ -1,0 +1,6 @@
+{
+  "name": "Arbeitszeit-Tracker",
+  "description": "Erfasse deine Arbeitsstunden live, verwalte Tätigkeiten, lege deinen Stundenlohn fest und erstelle professionelle PDF-Rechnungen für deinen Chef.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
